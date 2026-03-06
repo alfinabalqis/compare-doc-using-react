@@ -341,79 +341,56 @@ function UploadScreen({ onLoad }) {
 
 // ─── DIFF PANEL ───
 function DiffPanel({ docA, docB }) {
-  const [tab, setTab] = useState("changes");
-  const total = DIFF_DATA.summary.added + DIFF_DATA.summary.removed + DIFF_DATA.summary.modified;
+  const leadsA = docA?.pageLeads || [];
+  const leadsB = docB?.pageLeads || [];
+  const pages = (() => {
+    const out = [];
+    const seen = new Set();
+    const add = (p) => {
+      if (p == null) return;
+      const key = String(p);
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push(key);
+    };
+    leadsA.forEach((p) => add(p.page));
+    leadsB.forEach((p) => add(p.page));
+    return out;
+  })();
+  const getLead = (arr, page) => arr.find((p) => String(p.page) === String(page))?.text || "";
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", background: "var(--surface)" }}>
-      {/* Toolbar */}
       <div style={{ height: 36, background: "rgba(0,0,0,0.2)", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", padding: "0 0.8rem", gap: "0.5rem", flexShrink: 0 }}>
-        {["changes", "stats", "notes"].map(t => (
-          <button key={t} className={`tab-btn${tab === t ? " active" : ""}`} onClick={() => setTab(t)}>
-            {t.charAt(0).toUpperCase() + t.slice(1)}
-          </button>
-        ))}
+        <span style={{ fontSize: "0.62rem", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--muted)" }}>Paragraf awal per halaman</span>
         <span style={{ flex: 1 }} />
-        <span style={{ fontSize: "0.65rem", color: "var(--muted)", fontFamily: "'IBM Plex Mono', monospace" }}>{total} Δ</span>
+        <span style={{ fontSize: "0.65rem", color: "var(--muted)", fontFamily: "'IBM Plex Mono', monospace" }}>{`${pages.length} p`}</span>
       </div>
 
-      {/* Summary bar */}
-      <div style={{ display: "flex", gap: "0.4rem", padding: "0.6rem 0.8rem", background: "rgba(0,0,0,0.15)", borderBottom: "1px solid var(--border)", flexShrink: 0 }}>
-        {[
-          { n: DIFF_DATA.summary.added, lbl: "Added", cls: "ds-add", nc: "var(--green)", lc: "rgba(77,222,138,0.5)", bg: "var(--add-bg)", border: "var(--add-border)" },
-          { n: DIFF_DATA.summary.removed, lbl: "Removed", cls: "ds-del", nc: "var(--red)", lc: "rgba(255,95,95,0.5)", bg: "var(--del-bg)", border: "var(--del-border)" },
-          { n: DIFF_DATA.summary.modified, lbl: "Modified", cls: "ds-mod", nc: "var(--amber)", lc: "rgba(240,165,0,0.5)", bg: "var(--mod-bg)", border: "var(--mod-border)" },
-        ].map(s => (
-          <div key={s.lbl} style={{ flex: 1, textAlign: "center", padding: "0.4rem 0", borderRadius: 4, background: s.bg, border: `1px solid ${s.border}` }}>
-            <span style={{ display: "block", fontFamily: "'IBM Plex Mono', monospace", fontSize: "1.05rem", fontWeight: 500, color: s.nc }}>{s.n}</span>
-            <span style={{ display: "block", fontSize: "0.58rem", letterSpacing: "0.08em", textTransform: "uppercase", marginTop: "0.1rem", color: s.lc }}>{s.lbl}</span>
-          </div>
-        ))}
-      </div>
-
-      {/* Tab content */}
-      <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column" }}>
-        {tab === "changes" && (
-          <div style={{ padding: "0.8rem", display: "flex", flexDirection: "column", gap: "0.55rem" }}>
-            {DIFF_DATA.sections.map((sec, si) => (
-              <div key={si}>
-                <div style={{ fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--muted)", padding: "0.3rem 0.2rem 0.1rem", borderBottom: "1px solid var(--border)", marginBottom: "0.3rem" }}>{sec.label}</div>
-                {sec.entries.map((e, ei) => (
-                  <DiffEntry key={ei} entry={e} />
-                ))}
+      <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: "0.55rem", padding: "0.8rem" }}>
+        {pages.length ? (
+          pages.map((page) => (
+            <div key={page} style={{ border: "1px solid var(--border)", borderRadius: 5, background: "rgba(255,255,255,0.02)", overflow: "hidden" }}>
+              <div style={{ display: "flex", alignItems: "center", padding: "0.45rem 0.6rem", borderBottom: "1px solid rgba(255,255,255,0.05)", gap: "0.5rem" }}>
+                <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: "0.62rem", color: "var(--muted)" }}>{`Page ${page}`}</span>
+                <span style={{ flex: 1 }} />
               </div>
-            ))}
-          </div>
-        )}
-
-        {tab === "stats" && (
-          <div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem", padding: "0.8rem" }}>
-              {STATS.map((s, i) => (
-                <div key={i} style={{ background: "rgba(0,0,0,0.2)", border: "1px solid var(--border)", borderRadius: 5, padding: "0.7rem", gridColumn: i === STATS.length - 1 ? "span 2" : undefined }}>
-                  <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: "1.3rem", fontWeight: 500, color: "var(--amber)", display: "block" }}>{s.val}</span>
-                  <span style={{ fontSize: "0.62rem", color: "var(--muted)", letterSpacing: "0.06em", marginTop: "0.2rem", textTransform: "uppercase", display: "block" }}>{s.lbl}</span>
-                  <div style={{ height: 4, background: "rgba(255,255,255,0.07)", borderRadius: 2, marginTop: "0.5rem", overflow: "hidden" }}>
-                    <div style={{ height: "100%", width: `${s.pct}%`, borderRadius: 2, background: s.color, transition: "width 0.8s ease" }} />
-                  </div>
+              <div style={{ padding: "0.55rem 0.6rem", display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+                <div>
+                  <div style={{ fontSize: "0.58rem", fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--blue)", marginBottom: "0.25rem" }}>Doc A</div>
+                  <div style={{ fontSize: "0.7rem", color: "var(--text-dim)", lineHeight: 1.6 }}>{getLead(leadsA, page) || "—"}</div>
                 </div>
-              ))}
+                <div style={{ height: 1, background: "rgba(255,255,255,0.05)" }} />
+                <div>
+                  <div style={{ fontSize: "0.58rem", fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--green)", marginBottom: "0.25rem" }}>Doc B</div>
+                  <div style={{ fontSize: "0.7rem", color: "var(--text-dim)", lineHeight: 1.6 }}>{getLead(leadsB, page) || "—"}</div>
+                </div>
+              </div>
             </div>
-            <div style={{ padding: "0 0.8rem 0.8rem", fontSize: "0.7rem", color: "var(--muted)", lineHeight: 1.6 }}>
-              Revisi 2022 memperketat kewajiban pasca-jabatan dan menurunkan ambang batas deklarasi hadiah. Penghapusan pengecualian hospitality mencerminkan peningkatan tekanan akuntabilitas publik.
-            </div>
-          </div>
-        )}
-
-        {tab === "notes" && (
-          <div style={{ padding: "0.8rem", fontSize: "0.72rem", color: "var(--text-dim)", lineHeight: 1.7 }}>
-            <p style={{ marginBottom: "0.8rem", color: "var(--amber)", fontWeight: 600, fontSize: "0.75rem" }}>Analyst Notes</p>
-            <p style={{ marginBottom: "0.7rem" }}>Versi 2022 memperkenalkan mekanisme akuntabilitas yang lebih ketat, khususnya seputar catatan komunikasi digital (§2.5) dan ambang batas hadiah (§5.2 dikurangi dari AUD $300 → $100).</p>
-            <p style={{ marginBottom: "0.7rem" }}>Perpanjangan cooling-off period (§7.1: 12 → 18 bulan, hingga 24 bulan untuk menteri senior) menyelaraskan standar dengan negara OECD sebanding.</p>
-            <p style={{ marginBottom: "0.7rem" }}>Penghapusan §2.3 dan §5.4 menunjukkan konsolidasi klausul yang tumpang tindih.</p>
-            <p style={{ color: "var(--muted)", fontSize: "0.65rem", marginTop: "1rem", borderTop: "1px solid var(--border)", paddingTop: "0.7rem" }}>
-              DocCompare · {docA?.name} vs {docB?.name}
-            </p>
+          ))
+        ) : (
+          <div style={{ fontSize: "0.72rem", color: "var(--muted)", lineHeight: 1.7 }}>
+            Belum ada data. Pastikan dokumen sudah termuat.
           </div>
         )}
       </div>
@@ -462,6 +439,7 @@ function CompareView({ docA, docB, onReset }) {
   const [loadedA, setLoadedA] = useState(false);
   const [loadedB, setLoadedB] = useState(false);
   const [zooms, setZooms] = useState({ A: 1, B: 1 });
+  const [pageLeads, setPageLeads] = useState({ A: [], B: [] });
   const isSyncing = useRef(false);
   const panelARef = useRef();
   const panelBRef = useRef();
@@ -550,6 +528,101 @@ function CompareView({ docA, docB, onReset }) {
     const c2 = setupSync(frameBRef, frameARef);
     return () => { c1?.(); c2?.(); };
   }, [syncOn, docA?.srcdoc, docB?.srcdoc]);
+
+  const extractPageLeads = useCallback((frame) => {
+    const win = frame?.contentWindow;
+    const doc = frame?.contentDocument;
+    if (!win || !doc) return [];
+
+    const container = doc.getElementById("page-container");
+    if (!container) return [];
+
+    const pages = Array.from(container.querySelectorAll(".pf"));
+    return pages.map((pageEl, index) => {
+      const pageNo = pageEl.getAttribute("data-page-no") || String(index + 1);
+      const items = Array.from(pageEl.querySelectorAll(".t"))
+        .map((el) => {
+          const text = (el.textContent || "").replace(/\s+/g, " ").trim();
+          if (!text) return null;
+          const style = win.getComputedStyle(el);
+          if (style.visibility === "hidden" || style.display === "none") return null;
+          const bottom = Number.parseFloat(style.bottom) || 0;
+          const left = Number.parseFloat(style.left) || 0;
+          return { text, bottom, left };
+        })
+        .filter(Boolean)
+        .sort((a, b) => (b.bottom - a.bottom) || (a.left - b.left));
+
+      const normalizeLetters = (s) => s.toUpperCase().replace(/[^A-Z]/g, "");
+      const isOnlyNumber = (s) => /^\d+$/.test(s);
+      const hasLetters = (s) => /[A-Za-zÀ-ÿ]/.test(s);
+
+      const headerNeedle = "STATEMENTOFMINISTERIALSTANDARDS";
+      const probe = items.slice(0, 20).map((it) => it.text).join(" ");
+      const headerSeen = normalizeLetters(probe).includes(headerNeedle);
+
+      let lastHeaderIdx = -1;
+      if (headerSeen) {
+        for (let i = 0; i < Math.min(items.length, 25); i += 1) {
+          const norm = normalizeLetters(items[i].text);
+          if (norm.includes("STATEMENT") || norm.includes("MINISTERIAL") || norm.includes("STANDARDS")) {
+            lastHeaderIdx = i;
+          }
+        }
+      }
+
+      const startFrom = headerSeen ? lastHeaderIdx + 1 : 0;
+      let startIdx = -1;
+      for (let i = startFrom; i < items.length; i += 1) {
+        const text = items[i].text;
+        const norm = normalizeLetters(text);
+        if (!hasLetters(text) || isOnlyNumber(text)) continue;
+        if (headerSeen && (norm.includes("STATEMENT") || norm.includes("MINISTERIAL") || norm.includes("STANDARDS"))) continue;
+        startIdx = i;
+        break;
+      }
+      if (startIdx < 0) startIdx = 0;
+
+      const start = items[startIdx];
+      if (!start) return { page: pageNo, text: "" };
+
+      const lineGapMax = 28;
+      const maxChars = 260;
+      let out = start.text;
+      let lastBottom = start.bottom;
+
+      for (let i = startIdx + 1; i < items.length; i += 1) {
+        const cur = items[i];
+        const gap = lastBottom - cur.bottom;
+        if (gap > lineGapMax) break;
+        const next = `${out} ${cur.text}`.trim();
+        if (next.length > maxChars) break;
+        out = next;
+        lastBottom = cur.bottom;
+      }
+
+      return { page: pageNo, text: out };
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!loadedA && !loadedB) return;
+
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        setPageLeads((prev) => ({
+          A: loadedA ? extractPageLeads(frameARef.current) : prev.A,
+          B: loadedB ? extractPageLeads(frameBRef.current) : prev.B,
+        }));
+      });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, [loadedA, loadedB, docA?.srcdoc, docB?.srcdoc, extractPageLeads]);
 
   // Zoom
   const applyZoom = (id, delta) => {
@@ -680,7 +753,7 @@ function CompareView({ docA, docB, onReset }) {
 
         {/* Diff panel */}
         <div ref={diffPanelRef} style={{ flex: "0 0 320px", overflow: "hidden" }}>
-          <DiffPanel docA={docA} docB={docB} />
+          <DiffPanel docA={{ ...docA, pageLeads: pageLeads.A }} docB={{ ...docB, pageLeads: pageLeads.B }} />
         </div>
       </div>
 
