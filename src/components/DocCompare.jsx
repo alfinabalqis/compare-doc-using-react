@@ -1,6 +1,18 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import dummyHtml from "../assets/dummy.html?raw";
 
+const sanitizePdf2HtmlExHtml = (html) => {
+  if (typeof html !== "string") return "";
+  const withoutScripts = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+  const override = `<style>
+html, body { margin: 0; padding: 0; }
+#sidebar { display: none !important; }
+#page-container { left: 0 !important; top: 0 !important; right: 0 !important; bottom: 0 !important; }
+</style>`;
+  if (withoutScripts.includes("</head>")) return withoutScripts.replace("</head>", `${override}</head>`);
+  return `${override}${withoutScripts}`;
+};
+
 const getHtmlByteLength = (html) => {
   if (typeof TextEncoder !== "undefined") return new TextEncoder().encode(html).length;
   return html.length;
@@ -8,7 +20,7 @@ const getHtmlByteLength = (html) => {
 
 const makeHtmlDoc = (name, html) => ({
   name,
-  srcdoc: html,
+  srcdoc: sanitizePdf2HtmlExHtml(html),
   size: getHtmlByteLength(html),
   date: new Date().toLocaleDateString(),
 });
@@ -344,25 +356,17 @@ function DiffPanel({ docA, docB }) {
   const leadsA = docA?.pageLeads || [];
   const leadsB = docB?.pageLeads || [];
   const pages = (() => {
-    const out = [];
-    const seen = new Set();
-    const add = (p) => {
-      if (p == null) return;
-      const key = String(p);
-      if (seen.has(key)) return;
-      seen.add(key);
-      out.push(key);
-    };
-    leadsA.forEach((p) => add(p.page));
-    leadsB.forEach((p) => add(p.page));
-    return out;
+    const nums = [...leadsA, ...leadsB].map((p) => Number(p?.page)).filter((n) => Number.isFinite(n));
+    const maxFromLabels = nums.length ? Math.max(...nums) : 0;
+    const pageCount = Math.max(maxFromLabels, leadsA.length, leadsB.length);
+    return Array.from({ length: pageCount }, (_, i) => String(i + 1));
   })();
   const getLead = (arr, page) => arr.find((p) => String(p.page) === String(page))?.text || "";
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", background: "var(--surface)" }}>
       <div style={{ height: 36, background: "rgba(0,0,0,0.2)", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", padding: "0 0.8rem", gap: "0.5rem", flexShrink: 0 }}>
-        <span style={{ fontSize: "0.62rem", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--muted)" }}>Paragraf awal per halaman</span>
+        <span style={{ fontSize: "0.62rem", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--muted)" }}>Kalimat awal per halaman</span>
         <span style={{ flex: 1 }} />
         <span style={{ fontSize: "0.65rem", color: "var(--muted)", fontFamily: "'IBM Plex Mono', monospace" }}>{`${pages.length} p`}</span>
       </div>
@@ -581,7 +585,7 @@ function CompareView({ docA, docB, onReset }) {
         startIdx = i;
         break;
       }
-      if (startIdx < 0) startIdx = 0;
+      if (startIdx < 0) return { page: pageNo, text: "" };
 
       const start = items[startIdx];
       if (!start) return { page: pageNo, text: "" };
@@ -601,7 +605,18 @@ function CompareView({ docA, docB, onReset }) {
         lastBottom = cur.bottom;
       }
 
-      return { page: pageNo, text: out };
+      const firstSentence = (() => {
+        const s = out.replace(/\s+/g, " ").trim();
+        if (!s) return "";
+        const m = s.match(/^(.+?[.!?])(\s|$)/);
+        if (m?.[1]) return m[1].trim();
+        if (s.length <= 160) return s;
+        const cut = s.slice(0, 160);
+        const lastSpace = cut.lastIndexOf(" ");
+        return (lastSpace > 80 ? cut.slice(0, lastSpace) : cut).trim();
+      })();
+
+      return { page: pageNo, text: firstSentence };
     });
   }, []);
 
@@ -724,7 +739,7 @@ function CompareView({ docA, docB, onReset }) {
                 <span style={{ fontSize: "0.7rem", color: "var(--muted)" }}>Loading Doc A…</span>
               </div>
             )}
-            <iframe ref={frameARef} srcDoc={docA.srcdoc} style={{ ...zoomStyle(zooms.A), border: "none", display: "block" }} sandbox="allow-same-origin allow-scripts" onLoad={() => setLoadedA(true)} />
+            <iframe ref={frameARef} srcDoc={docA.srcdoc} style={{ ...zoomStyle(zooms.A), border: "none", display: "block" }} sandbox="allow-same-origin" onLoad={() => setLoadedA(true)} />
           </div>
         </div>
 
@@ -745,7 +760,7 @@ function CompareView({ docA, docB, onReset }) {
                 <span style={{ fontSize: "0.7rem", color: "var(--muted)" }}>Loading Doc B…</span>
               </div>
             )}
-            <iframe ref={frameBRef} srcDoc={docB.srcdoc} style={{ ...zoomStyle(zooms.B), border: "none", display: "block" }} sandbox="allow-same-origin allow-scripts" onLoad={() => setLoadedB(true)} />
+            <iframe ref={frameBRef} srcDoc={docB.srcdoc} style={{ ...zoomStyle(zooms.B), border: "none", display: "block" }} sandbox="allow-same-origin" onLoad={() => setLoadedB(true)} />
           </div>
         </div>
 
